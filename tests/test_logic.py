@@ -5,6 +5,7 @@ import pytest
 from custom_components.thermo_control.logic import (
     boiler_action,
     compute_demand,
+    temperature_drop,
     trv_setpoint,
 )
 
@@ -113,3 +114,24 @@ def test_trv_setpoint_limited_never_exceeds_heat():
 def test_trv_setpoint_limited_unchanged_when_not_heating():
     assert trv_setpoint(False, "satisfied", 20.5, 28.0, 16.5, limit_offset=2.0) == 21.5
     assert trv_setpoint(False, "off", 21.0, 28.0, 16.5, limit_offset=2.0) == 16.5
+
+
+def test_temperature_drop_detected_against_peak():
+    samples = [(0, 21.0), (60, 21.2), (120, 20.6), (180, 20.2)]
+    assert temperature_drop(samples, 300, 1.0)
+    assert not temperature_drop(samples, 300, 1.1)
+
+
+def test_temperature_drop_ignores_samples_outside_window():
+    samples = [(0, 22.0), (400, 21.4), (500, 21.0)]
+    assert not temperature_drop(samples, 300, 1.0)
+    assert temperature_drop(samples, 600, 1.0)
+
+
+def test_temperature_drop_disabled_or_empty():
+    assert not temperature_drop([], 300, 1.0)
+    assert not temperature_drop([(0, 21.0), (60, 18.0)], 300, 0)
+
+
+def test_temperature_rise_is_not_a_drop():
+    assert not temperature_drop([(0, 19.0), (60, 21.0)], 300, 1.0)

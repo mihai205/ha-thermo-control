@@ -248,3 +248,86 @@ async def test_diagnostics(hass: HomeAssistant):
     entry, _ = await setup(hass)
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["rooms"]["room1"]["name"] == "Living"
+
+
+async def test_drop_fallback_when_window_sensor_unavailable(hass: HomeAssistant, freezer):
+    _entry, calls = await setup(hass)
+    hass.states.async_set("binary_sensor.win", "unavailable")
+    await hass.async_block_till_done()
+    calls.clear()
+    await tick(hass, freezer, 60)
+    set_temps(hass, 18.5)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.living_demand_reason").state == "heating"
+    await tick(hass, freezer, 60)
+    set_temps(hass, 17.9)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.living_demand_reason").state == "window"
+    attrs = hass.states.get("climate.living").attributes
+    assert attrs["window_open"] is True
+    assert attrs["window_source"] == "temperature"
+    assert 16.5 in by_entity(calls, "climate.trv1")
+    # Held for 15 min even though the temperature keeps falling, then heating resumes.
+    await tick(hass, freezer, 14 * 60)
+    assert hass.states.get("sensor.living_demand_reason").state == "window"
+    await tick(hass, freezer, 61)
+    assert hass.states.get("sensor.living_demand_reason").state == "heating"
+    assert hass.states.get("climate.living").attributes["window_source"] is None
+
+
+async def test_drop_fallback_without_window_sensors(hass: HomeAssistant, freezer):
+    room = {k: v for k, v in ROOM.items() if k != "window_sensors"}
+    await setup(hass, room=room)
+    await tick(hass, freezer, 60)
+    set_temps(hass, 17.8)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.living_demand_reason").state == "window"
+
+
+async def test_no_drop_detection_while_window_sensor_reports(hass: HomeAssistant, freezer):
+    await setup(hass)
+    await tick(hass, freezer, 60)
+    set_temps(hass, 17.0)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.living_demand_reason").state == "heating"
+
+
+async def test_drop_detection_cleared_when_sensor_returns(hass: HomeAssistant, freezer):
+    await setup(hass)
+    hass.states.async_set("binary_sensor.win", "unavailable")
+    await hass.async_block_till_done()
+    set_temps(hass, 17.5)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.living_demand_reason").state == "window"
+    hass.states.async_set("binary_sensor.win", "off")
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.living_demand_reason").state == "heating"
+
+
+async def test_slow_drop_is_not_a_window(hass: HomeAssistant, freezer):
+    room = {k: v for k, v in ROOM.items() if k != "window_sensors"}
+    await setup(hass, room=room)
+    temp = 19.0
+    for _ in range(6):
+        await tick(hass, freezer, 4 * 60)
+        temp -= 0.4
+        set_temps(hass, round(temp, 1))
+        await hass.async_block_till_done()
+        assert hass.states.get("sensor.living_demand_reason").state == "heating"
+
+
+async def test_sensor_joining_average_is_not_a_drop(hass: HomeAssistant, freezer):
+    room = {k: v for k, v in ROOM.items() if k != "window_sensors"}
+    await setup(hass, room=room)
+    # t2 comes back much colder; the mean jumps 19.0 -> 18.0 but nothing changed in the room.
+    set_temps(hass, 19.0, 17.0)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.living_demand_reason").state == "heating"
+
+
+async def test_drop_detection_disabled(hass: HomeAssistant, freezer):
+    room = {k: v for k, v in ROOM.items() if k != "window_sensors"}
+    await setup(hass, room={**room, "window_drop_threshold": 0})
+    set_temps(hass, 15.0)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.living_demand_reason").state == "heating"
