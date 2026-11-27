@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections import deque
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -45,6 +46,9 @@ from .const import (
     CONF_TRV_IDLE_TEMP,
     CONF_TRVS,
     CONF_WINDOW_DELAY,
+    CONF_WINDOW_DROP_HOLD_MINUTES,
+    CONF_WINDOW_DROP_MINUTES,
+    CONF_WINDOW_DROP_THRESHOLD,
     CONF_WINDOW_SENSORS,
     DEFAULT_AWAY_TEMP,
     DEFAULT_BOILER_HEAT_TEMP,
@@ -59,6 +63,9 @@ from .const import (
     DEFAULT_TRV_HEAT_TEMP,
     DEFAULT_TRV_IDLE_TEMP,
     DEFAULT_WINDOW_DELAY,
+    DEFAULT_WINDOW_DROP_HOLD_MINUTES,
+    DEFAULT_WINDOW_DROP_MINUTES,
+    DEFAULT_WINDOW_DROP_THRESHOLD,
     PRESET_AWAY,
     PRESET_BOOST,
     PRESET_COMFORT,
@@ -69,8 +76,10 @@ from .const import (
     SAFETY_INTERVAL_MINUTES,
     SETPOINT_TOLERANCE,
     SUBENTRY_ROOM,
+    WINDOW_SOURCE_SENSOR,
+    WINDOW_SOURCE_TEMPERATURE,
 )
-from .logic import boiler_action, compute_demand, trv_setpoint
+from .logic import boiler_action, compute_demand, temperature_drop, trv_setpoint
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -105,6 +114,15 @@ class Room:
         )
         self.window_sensors: list[str] = list(data.get(CONF_WINDOW_SENSORS, []))
         self.window_delay: float = float(data.get(CONF_WINDOW_DELAY, DEFAULT_WINDOW_DELAY))
+        self.drop_threshold: float = float(
+            data.get(CONF_WINDOW_DROP_THRESHOLD, DEFAULT_WINDOW_DROP_THRESHOLD)
+        )
+        self.drop_window_s: float = (
+            float(data.get(CONF_WINDOW_DROP_MINUTES, DEFAULT_WINDOW_DROP_MINUTES)) * 60
+        )
+        self.drop_hold_s: float = (
+            float(data.get(CONF_WINDOW_DROP_HOLD_MINUTES, DEFAULT_WINDOW_DROP_HOLD_MINUTES)) * 60
+        )
         self.schedule: str | None = data.get(CONF_SCHEDULE) or None
         self.trv_heat: float = float(data.get(CONF_TRV_HEAT_TEMP, DEFAULT_TRV_HEAT_TEMP))
         self.trv_idle: float = float(data.get(CONF_TRV_IDLE_TEMP, DEFAULT_TRV_IDLE_TEMP))
@@ -118,8 +136,13 @@ class Room:
         self.target: float = self.comfort_temp
         self.preset: str = PRESET_COMFORT if self.schedule else PRESET_NONE
         self.hvac_off = False
-        self.window_open = False
+        self.sensor_window_open = False
+        self.drop_window_open = False
         self.current: float | None = None
+        self._temp_sources: tuple[str, ...] = ()
+        self._sample_sources: tuple[str, ...] = ()
+        self._temp_samples: deque[tuple[float, float]] = deque()
+        self._drop_unsub: CALLBACK_TYPE | None = None
         self.demand = False
         self.reason = REASON_SATISFIED
         self.heating_seconds = 0.0
@@ -143,6 +166,25 @@ class Room:
         if self.current is None:
             return None
         return round(self.target - self.current, 2)
+
+    @property
+    def window_open(self) -> bool:
+        """Window open, from a contact sensor or a sudden temperature drop."""
+        return self.sensor_window_open or self.drop_window_open
+
+    @property
+    def window_source(self) -> str | None:
+        """What decided the window is open (None when closed)."""
+        if self.sensor_window_open:
+            return WINDOW_SOURCE_SENSOR
+        if self.drop_window_open:
+            return WINDOW_SOURCE_TEMPERATURE
+        return None
+
+    @property
+    def drop_detection_active(self) -> bool:
+        """Temperature-drop fallback is used: enabled and no window sensor is reporting."""
+        return self.drop_threshold > 0 and not self._window_sensors_reporting()
 
     @property
     def boost_active(self) -> bool:
@@ -235,6 +277,7 @@ class Room:
     # ----- evaluation -----
     def _mean_temperature(self) -> float | None:
         values = []
+        sources = []
         for entity_id in self.temp_sensors:
             state = self.hass.states.get(entity_id)
             if state is None:
@@ -242,6 +285,8 @@ class Room:
             number = _valid_number(state.state)
             if number is not None:
                 values.append(number)
+                sources.append(entity_id)
+        self._temp_sources = tuple(sources)
         if not values:
             return None
         return round(sum(values) / len(values), 3)
@@ -253,13 +298,21 @@ class Room:
                 return True
         return False
 
+    def _window_sensors_reporting(self) -> bool:
+        """Return True if at least one window sensor has a real on/off state."""
+        for entity_id in self.window_sensors:
+            state = self.hass.states.get(entity_id)
+            if state is not None and state.state in (STATE_ON, STATE_OFF):
+                return True
+        return False
+
     def _update_window(self) -> None:
         if not self._raw_window_open():
             self.cancel_window_timer()
-            self.window_open = False
-        elif not self.window_open and self._window_unsub is None:
+            self.sensor_window_open = False
+        elif not self.sensor_window_open and self._window_unsub is None:
             if self.window_delay <= 0:
-                self.window_open = True
+                self.sensor_window_open = True
             else:
                 self._window_unsub = async_call_later(
                     self.hass, self.window_delay, self._window_timer
@@ -269,7 +322,7 @@ class Room:
     def _window_timer(self, _now: datetime) -> None:
         self._window_unsub = None
         if self._raw_window_open():
-            self.window_open = True
+            self.sensor_window_open = True
             self.coordinator.async_evaluate()
 
     def cancel_window_timer(self) -> None:
@@ -277,6 +330,49 @@ class Room:
         if self._window_unsub is not None:
             self._window_unsub()
             self._window_unsub = None
+
+    def _update_temperature_drop(self, now: datetime) -> None:
+        """Fallback window detection from a sudden temperature drop."""
+        if not self.drop_detection_active:
+            # Real window sensors are back (or detection is disabled): trust them.
+            self._reset_temperature_drop()
+            return
+        if self.drop_window_open or self.current is None:
+            return
+        if self._temp_sources != self._sample_sources:
+            # A sensor joined or left the average; the jump in the mean is not a drop.
+            self._temp_samples.clear()
+            self._sample_sources = self._temp_sources
+        ts = now.timestamp()
+        self._temp_samples.append((ts, self.current))
+        while self._temp_samples and ts - self._temp_samples[0][0] > self.drop_window_s:
+            self._temp_samples.popleft()
+        if temperature_drop(self._temp_samples, self.drop_window_s, self.drop_threshold):
+            _LOGGER.info(
+                "%s: temperature dropped %.1f °C or more within %d min, assuming window open",
+                self.name,
+                self.drop_threshold,
+                self.drop_window_s // 60,
+            )
+            self.drop_window_open = True
+            self._drop_unsub = async_call_later(
+                self.hass, self.drop_hold_s, self._drop_hold_expired
+            )
+
+    @callback
+    def _drop_hold_expired(self, _now: datetime) -> None:
+        self._drop_unsub = None
+        self.drop_window_open = False
+        # Start over from the current (lower) temperature so the old peak can't re-trigger.
+        self._temp_samples.clear()
+        self.coordinator.async_evaluate()
+
+    def _reset_temperature_drop(self) -> None:
+        if self._drop_unsub is not None:
+            self._drop_unsub()
+            self._drop_unsub = None
+        self.drop_window_open = False
+        self._temp_samples.clear()
 
     def _apply_schedule(self) -> None:
         if not self.schedule or self.preset not in (PRESET_COMFORT, PRESET_ECO):
@@ -295,6 +391,7 @@ class Room:
         self.current = self._mean_temperature()
         self._apply_schedule()
         self._update_window()
+        self._update_temperature_drop(now)
         hyst = (
             self.hysteresis if self.hysteresis is not None else self.coordinator.default_hysteresis
         )
@@ -324,6 +421,7 @@ class Room:
     def shutdown(self) -> None:
         """Cancel timers."""
         self.cancel_window_timer()
+        self._reset_temperature_drop()
         self._cancel_boost()
 
 

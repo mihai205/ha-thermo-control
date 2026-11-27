@@ -121,6 +121,7 @@ class ThermoRoomClimate(ThermoRoomEntity, ClimateEntity, RestoreEntity):
             "reason": self.room.reason,
             "deficit": self.room.deficit,
             "window_open": self.room.window_open,
+            "window_source": self.room.window_source,
         }
 
     async def async_set_temperature(self, **kwargs: Any) -> None:

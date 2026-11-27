@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 REASON_HEATING = "heating"
 REASON_SATISFIED = "satisfied"
 REASON_WINDOW = "window"
@@ -35,6 +37,23 @@ def compute_demand(
     if previous_demand:
         return True, REASON_HEATING
     return False, REASON_SATISFIED
+
+
+def temperature_drop(
+    samples: Sequence[tuple[float, float]],
+    window_s: float,
+    threshold: float,
+) -> bool:
+    """Return True if the latest sample is ``threshold`` below the peak of the window.
+
+    ``samples`` are ``(timestamp_seconds, temperature)`` pairs in time order; the
+    window ends at the latest sample. A threshold of 0 or less disables detection.
+    """
+    if threshold <= 0 or not samples:
+        return False
+    latest_ts, latest = samples[-1]
+    peak = max(temp for ts, temp in samples if latest_ts - ts <= window_s)
+    return peak - latest >= threshold
 
 
 def trv_setpoint(

@@ -33,6 +33,8 @@ async def async_get_config_entry_diagnostics(
                 "demand": room.demand,
                 "reason": room.reason,
                 "window_open": room.window_open,
+                "window_source": room.window_source,
+                "drop_detection_active": room.drop_detection_active,
                 "heating_seconds": room.heating_seconds_now(),
             }
             for room in coordinator.rooms.values()

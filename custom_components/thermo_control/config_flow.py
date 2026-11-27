@@ -44,6 +44,9 @@ from .const import (
     CONF_TRV_IDLE_TEMP,
     CONF_TRVS,
     CONF_WINDOW_DELAY,
+    CONF_WINDOW_DROP_HOLD_MINUTES,
+    CONF_WINDOW_DROP_MINUTES,
+    CONF_WINDOW_DROP_THRESHOLD,
     CONF_WINDOW_SENSORS,
     DEFAULT_AWAY_TEMP,
     DEFAULT_BOILER_HEAT_TEMP,
@@ -58,6 +61,9 @@ from .const import (
     DEFAULT_TRV_HEAT_TEMP,
     DEFAULT_TRV_IDLE_TEMP,
     DEFAULT_WINDOW_DELAY,
+    DEFAULT_WINDOW_DROP_HOLD_MINUTES,
+    DEFAULT_WINDOW_DROP_MINUTES,
+    DEFAULT_WINDOW_DROP_THRESHOLD,
     DOMAIN,
     SUBENTRY_ROOM,
 )
@@ -126,6 +132,15 @@ def _room_schema() -> vol.Schema:
                 EntitySelectorConfig(domain="binary_sensor", multiple=True)
             ),
             vol.Required(CONF_WINDOW_DELAY, default=DEFAULT_WINDOW_DELAY): _num(0, 600, 1, "s"),
+            vol.Required(CONF_WINDOW_DROP_THRESHOLD, default=DEFAULT_WINDOW_DROP_THRESHOLD): _num(
+                0, 5, 0.1, "°C"
+            ),
+            vol.Required(CONF_WINDOW_DROP_MINUTES, default=DEFAULT_WINDOW_DROP_MINUTES): _num(
+                1, 60, 1, "min"
+            ),
+            vol.Required(
+                CONF_WINDOW_DROP_HOLD_MINUTES, default=DEFAULT_WINDOW_DROP_HOLD_MINUTES
+            ): _num(1, 120, 1, "min"),
             vol.Optional(CONF_SCHEDULE): EntitySelector(EntitySelectorConfig(domain="schedule")),
             vol.Required(CONF_TRV_HEAT_TEMP, default=DEFAULT_TRV_HEAT_TEMP): _num(5, 35, 0.5, "°C"),
             vol.Required(CONF_TRV_IDLE_TEMP, default=DEFAULT_TRV_IDLE_TEMP): _num(5, 35, 0.5, "°C"),

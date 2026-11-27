@@ -7,6 +7,7 @@ Home Assistant custom integration for multi-room heating with thermostatic radia
 - Per-room virtual thermostat climate entity that averages multiple temperature sensors
 - Hysteresis-based heat demand per room
 - Window detection with configurable delay (no demand while a window is open)
+- Fallback window detection from a sudden temperature drop when a room has no window sensor, or its sensors are unavailable
 - Presets: comfort, eco, away, boost
 - Optional Schedule helper that switches between comfort and eco
 - Timed boost switch
@@ -39,6 +40,7 @@ Home Assistant custom integration for multi-room heating with thermostatic radia
    - Temperature sensors
    - TRVs
    - Window sensors and window delay
+   - Temperature-drop window detection: drop, time span and pause duration (see below)
    - Optional Schedule helper
    - TRV heat and idle temperatures
    - Optional limited TRVs and their offset (see below)
@@ -55,6 +57,14 @@ Home Assistant custom integration for multi-room heating with thermostatic radia
 - Temperature ≤ target − hysteresis: demand.
 - Temperature ≥ target: no demand.
 - In between: keeps the previous demand state.
+
+**Window detection without a sensor**
+
+If a room has no window sensors, or none of them is reporting (all `unavailable`/`unknown`), the room watches its average temperature instead. If it falls by at least the configured drop (default 1.0 °C) within the configured time span (default 5 min), the window is treated as open and heating stops for the pause duration (default 15 min). After that, detection starts fresh from the current temperature. Set the drop to 0 to disable this.
+
+- As soon as a window sensor reports `on`/`off` again, it takes over and any temperature-based detection is cleared.
+- When a temperature sensor joins or leaves the average, detection restarts, so the jump in the mean is not mistaken for a drop.
+- The climate entity's `window_source` attribute shows `sensor` or `temperature` while a window is considered open.
 
 **TRV setpoint**
 
