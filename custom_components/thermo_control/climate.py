@@ -51,7 +51,7 @@ class ThermoRoomClimate(ThermoRoomEntity, ClimateEntity, RestoreEntity):
     """Virtual room thermostat."""
 
     _attr_name = None
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_hvac_modes = [HVACMode.HEAT, HVACMode.OFF]
     _attr_preset_modes = PRESETS
     _attr_min_temp = 5.0
@@ -87,14 +87,20 @@ class ThermoRoomClimate(ThermoRoomEntity, ClimateEntity, RestoreEntity):
         )
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         """Mean temperature."""
         return self.room.current
 
     @property
-    def target_temperature(self) -> float:
+    def native_target_temperature(self) -> float:
         """Target."""
         return self.room.target
+
+    if not hasattr(ClimateEntity, "native_current_temperature"):
+        # Home Assistant before 2026.11 only knows the names without "native".
+        _attr_temperature_unit = _attr_native_temperature_unit
+        current_temperature = native_current_temperature
+        target_temperature = native_target_temperature
 
     @property
     def hvac_mode(self) -> HVACMode:
