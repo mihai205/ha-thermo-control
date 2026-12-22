@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from collections import deque
 from datetime import datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.const import (
@@ -82,6 +82,9 @@ from .const import (
 from .logic import boiler_action, compute_demand, temperature_drop, trv_setpoint
 
 _LOGGER = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from .gas import GasTracker
 
 _NEVER = 1e12
 
@@ -449,8 +452,14 @@ class ThermoCoordinator:
         self.any_demand = False
         self.boiler_seconds = 0.0
         self._boiler_acct_ts: datetime | None = None
+        self.gas: GasTracker | None = None
 
     # ----- config -----
+    @property
+    def conf(self) -> dict[str, Any]:
+        """Merged hub settings."""
+        return self._conf
+
     @property
     def boiler_climate(self) -> str | None:
         """Boiler climate entity id."""
@@ -495,7 +504,8 @@ class ThermoCoordinator:
         return remove
 
     @callback
-    def _notify(self) -> None:
+    def async_notify(self) -> None:
+        """Refresh all entities."""
         for listener in list(self._listeners):
             listener()
 
@@ -569,7 +579,7 @@ class ThermoCoordinator:
             room.reset_daily(now)
         self._accumulate_boiler(now)
         self.boiler_seconds = 0.0
-        self._notify()
+        self.async_notify()
 
     # ----- helpers -----
     def boiler_seconds_now(self, now: datetime | None = None) -> float:
@@ -627,7 +637,7 @@ class ThermoCoordinator:
             room.apply_trvs()
         self.any_demand = any(room.demand for room in self.rooms.values())
         self._evaluate_boiler(now)
-        self._notify()
+        self.async_notify()
 
     def _evaluate_boiler(self, now: datetime) -> None:
         if self._boiler_timer is not None:

@@ -51,6 +51,26 @@ DEFAULT_ECO_TEMP = 18.0
 DEFAULT_AWAY_TEMP = 16.0
 DEFAULT_BOOST_MINUTES = 30
 
+# Gas estimate
+CONF_GAS_ENABLED = "gas_enabled"
+CONF_RADIATOR_POWER = "radiator_power"
+CONF_UNCONTROLLED_POWER = "uncontrolled_radiator_power"
+CONF_GAS_PCS = "gas_pcs"
+CONF_GAS_PRICE = "gas_price"
+CONF_GAS_HISTORY_SENSOR = "gas_history_sensor"
+CONF_GAS_REMINDER_DAYS = "gas_reminder_days"
+CONF_GAS_REMINDER_TIME = "gas_reminder_time"
+CONF_GAS_NOTIFY = "gas_notify"
+CONF_EON_EMAIL = "eon_email"
+CONF_EON_PASSWORD = "eon_password"
+CONF_EON_CONTRACT = "eon_contract"
+DATA_EON_TOKEN = f"{DOMAIN}_eon_token"
+
+DEFAULT_RADIATOR_POWER = 1500
+DEFAULT_GAS_PCS = 10.6
+DEFAULT_GAS_REMINDER_DAYS = 7
+DEFAULT_GAS_REMINDER_TIME = "19:00:00"
+
 # Presets
 PRESET_COMFORT = "comfort"
 PRESET_ECO = "eco"

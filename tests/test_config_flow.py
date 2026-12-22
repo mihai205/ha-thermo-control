@@ -62,6 +62,10 @@ async def test_options_flow(hass: HomeAssistant):
     entry.add_to_hass(hass)
     with patch("custom_components.thermo_control.async_setup_entry", return_value=True):
         result = await hass.config_entries.options.async_init(entry.entry_id)
+        assert result["type"] is FlowResultType.MENU
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "heating"}
+        )
         assert result["type"] is FlowResultType.FORM
         result = await hass.config_entries.options.async_configure(
             result["flow_id"],

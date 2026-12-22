@@ -1,6 +1,7 @@
 {
   "domain": "thermo_control",
   "name": "Thermo Control",
+  "after_dependencies": ["recorder", "mobile_app"],
   "codeowners": [],
   "config_flow": true,
   "documentation": "https://git.moweb.ro/moweb/ha-thermo-control",
@@ -9,5 +10,5 @@
   "issue_tracker": "https://git.moweb.ro/moweb/ha-thermo-control/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.1.1"
+  "version": "0.2.0"
 }

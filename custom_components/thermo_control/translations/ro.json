@@ -26,6 +26,7 @@
             "name": "Numele camerei",
             "temp_sensors": "Senzori de temperatură",
             "trvs": "Capete termostatice (TRV)",
+            "radiator_power": "Putere calorifer (W)",
             "limited_trvs": "Capete limitate (setpoint redus la încălzire)",
             "limited_trv_offset": "Capete limitate: grade peste țintă",
             "window_sensors": "Senzori de fereastră",
@@ -49,6 +50,7 @@
             "name": "Numele camerei",
             "temp_sensors": "Senzori de temperatură",
             "trvs": "Capete termostatice (TRV)",
+            "radiator_power": "Putere calorifer (W)",
             "limited_trvs": "Capete limitate (setpoint redus la încălzire)",
             "limited_trv_offset": "Capete limitate: grade peste țintă",
             "window_sensors": "Senzori de fereastră",
@@ -81,6 +83,14 @@
     "step": {
       "init": {
         "title": "Thermo Control",
+        "menu_options": {
+          "heating": "Încălzire și centrală",
+          "gas": "Estimare gaz",
+          "eon": "Cont E.ON"
+        }
+      },
+      "heating": {
+        "title": "Încălzire și centrală",
         "data": {
           "boiler_climate": "Entitate climate centrală",
           "boiler_heat_temp": "Temperatură centrală la încălzire",
@@ -89,7 +99,56 @@
           "min_off_minutes": "Timp minim oprit (min)",
           "default_hysteresis": "Histerezis implicit"
         }
+      },
+      "gas": {
+        "title": "Estimare gaz",
+        "description": "Estimează consumul de gaz din activitatea centralei și a caloriferelor și devine mai precisă cu fiecare index.",
+        "data": {
+          "gas_enabled": "Estimează consumul de gaz",
+          "uncontrolled_radiator_power": "Calorifere din afara camerelor configurate, total (W)",
+          "gas_reminder_days": "Amintește-mi să citesc contorul la fiecare (zile, 0 = niciodată)",
+          "gas_reminder_time": "Ora notificării",
+          "gas_notify": "Telefoane de notificat",
+          "gas_pcs": "Putere calorifică (PCS)",
+          "gas_price": "Preț pe kWh, cu TVA",
+          "gas_history_sensor": "Istoric mai vechi de încălzire (senzor % încălzire)"
+        },
+        "data_description": {
+          "uncontrolled_radiator_power": "De exemplu portprosoapele din băi. Încălzesc ori de câte ori merge centrala.",
+          "gas_pcs": "Din factură. Înlocuită de valoarea E.ON când contul e conectat.",
+          "gas_price": "Din factură. Înlocuit de valoarea E.ON când contul e conectat.",
+          "gas_history_sensor": "Opțional. Folosit o singură dată, pentru a învăța din indexuri mai vechi decât Thermo Control."
+        }
+      },
+      "eon": {
+        "title": "Cont E.ON",
+        "description": "Preia o dată pe zi indexurile, prețul și facturile de la E.ON România (Myline). E.ON nu oferă o interfață oficială, deci poate înceta să funcționeze; estimarea continuă și fără ea. Parola este stocată în Home Assistant. Lasă e-mailul gol pentru deconectare.",
+        "data": {
+          "eon_email": "E-mail",
+          "eon_password": "Parolă"
+        }
+      },
+      "eon_code": {
+        "title": "Confirmă autentificarea",
+        "description": "Introdu codul trimis de E.ON la {recipient}.",
+        "data": {
+          "code": "Cod"
+        }
+      },
+      "eon_contract": {
+        "title": "Alege contractul",
+        "data": {
+          "eon_contract": "Contract de gaz"
+        }
       }
+    },
+    "error": {
+      "invalid_auth": "E.ON a respins e-mailul sau parola.",
+      "invalid_code": "E.ON a respins codul.",
+      "cannot_connect": "E.ON nu a putut fi contactat sau a răspuns neașteptat. Vezi jurnalul pentru detalii."
+    },
+    "abort": {
+      "no_gas_contract": "Nu a fost găsit niciun contract de gaz în acest cont E.ON."
     }
   },
   "entity": {
@@ -127,12 +186,76 @@
       },
       "boiler_on_time_today": {
         "name": "Timp centrală pornită azi"
+      },
+      "gas_consumption": {
+        "name": "Consum gaz"
+      },
+      "gas_energy": {
+        "name": "Energie gaz"
+      },
+      "gas_today": {
+        "name": "Gaz azi"
+      },
+      "gas_month": {
+        "name": "Gaz luna aceasta"
+      },
+      "gas_forecast": {
+        "name": "Prognoză gaz luna aceasta"
+      },
+      "gas_cost_month": {
+        "name": "Cost gaz luna aceasta"
+      },
+      "gas_meter_estimate": {
+        "name": "Index gaz estimat"
+      },
+      "gas_expected_error": {
+        "name": "Eroare așteptată estimare gaz"
+      },
+      "gas_last_invoice": {
+        "name": "Ultima factură de gaz"
+      },
+      "room_gas_today": {
+        "name": "Gaz încălzire azi"
+      },
+      "room_gas_month": {
+        "name": "Gaz încălzire luna aceasta"
       }
     },
     "switch": {
       "boost": {
         "name": "Boost"
       }
+    },
+    "number": {
+      "gas_meter_reading": {
+        "name": "Index contor gaz"
+      }
+    }
+  },
+  "issues": {
+    "eon_sign_in": {
+      "title": "E.ON cere o nouă autentificare",
+      "description": "Indexurile și facturile E.ON nu se mai actualizează. Deschide Thermo Control, alege Configurare, apoi Cont E.ON și autentifică-te din nou. Estimarea de gaz funcționează în continuare."
+    }
+  },
+  "services": {
+    "add_gas_reading": {
+      "name": "Adaugă index gaz",
+      "description": "Adaugă un index al contorului de gaz.",
+      "fields": {
+        "value": {
+          "name": "Index",
+          "description": "Numărul de pe contor, în m³."
+        },
+        "time": {
+          "name": "Ora",
+          "description": "Când a fost citit contorul. Implicit acum."
+        }
+      }
+    },
+    "delete_last_gas_reading": {
+      "name": "Șterge ultimul index gaz",
+      "description": "Șterge ultimul index introdus de tine."
     }
   }
 }

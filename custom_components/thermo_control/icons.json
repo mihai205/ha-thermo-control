@@ -1,19 +1,83 @@
 {
   "entity": {
     "binary_sensor": {
-      "heat_demand": {"default": "mdi:radiator"},
-      "boiler_demand": {"default": "mdi:fire"}
+      "heat_demand": {
+        "default": "mdi:radiator"
+      },
+      "boiler_demand": {
+        "default": "mdi:fire"
+      }
     },
     "sensor": {
-      "demand_reason": {"default": "mdi:help-circle-outline"},
-      "temperature_deficit": {"default": "mdi:thermometer-minus"},
-      "heating_time_today": {"default": "mdi:timer-outline"},
-      "rooms_calling": {"default": "mdi:home-thermometer"},
-      "boiler_lockout_remaining": {"default": "mdi:timer-lock-outline"},
-      "boiler_on_time_today": {"default": "mdi:timer-outline"}
+      "demand_reason": {
+        "default": "mdi:help-circle-outline"
+      },
+      "temperature_deficit": {
+        "default": "mdi:thermometer-minus"
+      },
+      "heating_time_today": {
+        "default": "mdi:timer-outline"
+      },
+      "rooms_calling": {
+        "default": "mdi:home-thermometer"
+      },
+      "boiler_lockout_remaining": {
+        "default": "mdi:timer-lock-outline"
+      },
+      "boiler_on_time_today": {
+        "default": "mdi:timer-outline"
+      },
+      "gas_consumption": {
+        "default": "mdi:fire"
+      },
+      "gas_energy": {
+        "default": "mdi:fire"
+      },
+      "gas_today": {
+        "default": "mdi:fire"
+      },
+      "gas_month": {
+        "default": "mdi:calendar-month"
+      },
+      "gas_forecast": {
+        "default": "mdi:chart-line"
+      },
+      "gas_cost_month": {
+        "default": "mdi:cash"
+      },
+      "gas_meter_estimate": {
+        "default": "mdi:counter"
+      },
+      "gas_expected_error": {
+        "default": "mdi:target"
+      },
+      "gas_last_invoice": {
+        "default": "mdi:receipt-text"
+      },
+      "room_gas_today": {
+        "default": "mdi:fire"
+      },
+      "room_gas_month": {
+        "default": "mdi:calendar-month"
+      }
     },
     "switch": {
-      "boost": {"default": "mdi:rocket-launch"}
+      "boost": {
+        "default": "mdi:rocket-launch"
+      }
+    },
+    "number": {
+      "gas_meter_reading": {
+        "default": "mdi:counter"
+      }
+    }
+  },
+  "services": {
+    "add_gas_reading": {
+      "service": "mdi:counter"
+    },
+    "delete_last_gas_reading": {
+      "service": "mdi:delete"
     }
   }
 }

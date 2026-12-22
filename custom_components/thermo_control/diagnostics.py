@@ -4,9 +4,38 @@ from __future__ import annotations
 
 from typing import Any
 
+from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
 from . import ThermoConfigEntry
+from .const import CONF_EON_CONTRACT, CONF_EON_EMAIL, CONF_EON_PASSWORD
+from .gas import GasTracker
+
+TO_REDACT = {CONF_EON_CONTRACT, CONF_EON_EMAIL, CONF_EON_PASSWORD}
+
+
+def _gas(gas: GasTracker | None) -> dict[str, Any] | None:
+    if gas is None:
+        return None
+    return {
+        "parameters": gas.model.theta,
+        "covariance": gas.model.cov,
+        "errors": gas.model.errors,
+        "intervals": [
+            {
+                "start": i.start.when.isoformat(),
+                "end": i.end.when.isoformat(),
+                "m3": i.m3,
+                "inputs": i.x,
+                "sigma": i.sigma,
+            }
+            for i in gas.intervals
+        ],
+        "readings": len(gas.readings),
+        "days": len(gas.days),
+        "eon_last_sync": gas.eon.get("last_sync"),
+        "eon_blocked": gas.eon.get("blocked", False),
+    }
 
 
 async def async_get_config_entry_diagnostics(
@@ -15,13 +44,14 @@ async def async_get_config_entry_diagnostics(
     """Return diagnostics."""
     coordinator = entry.runtime_data
     return {
-        "config": dict(entry.data),
-        "options": dict(entry.options),
+        "config": async_redact_data(dict(entry.data), TO_REDACT),
+        "options": async_redact_data(dict(entry.options), TO_REDACT),
         "boiler": {
             "heating": coordinator.boiler_heating,
             "any_demand": coordinator.any_demand,
             "lockout_remaining": coordinator.lockout_remaining,
         },
+        "gas": _gas(coordinator.gas),
         "rooms": {
             room.subentry_id: {
                 "name": room.name,

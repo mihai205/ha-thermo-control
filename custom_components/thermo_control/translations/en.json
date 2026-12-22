@@ -26,6 +26,7 @@
             "name": "Room name",
             "temp_sensors": "Temperature sensors",
             "trvs": "Radiator valves (TRVs)",
+            "radiator_power": "Radiator power (W)",
             "limited_trvs": "Limited radiator valves (lower heating setpoint)",
             "limited_trv_offset": "Limited valves: degrees above target",
             "window_sensors": "Window sensors",
@@ -49,6 +50,7 @@
             "name": "Room name",
             "temp_sensors": "Temperature sensors",
             "trvs": "Radiator valves (TRVs)",
+            "radiator_power": "Radiator power (W)",
             "limited_trvs": "Limited radiator valves (lower heating setpoint)",
             "limited_trv_offset": "Limited valves: degrees above target",
             "window_sensors": "Window sensors",
@@ -81,6 +83,14 @@
     "step": {
       "init": {
         "title": "Thermo Control",
+        "menu_options": {
+          "heating": "Heating and boiler",
+          "gas": "Gas estimate",
+          "eon": "E.ON account"
+        }
+      },
+      "heating": {
+        "title": "Heating and boiler",
         "data": {
           "boiler_climate": "Boiler climate entity",
           "boiler_heat_temp": "Boiler heat temperature",
@@ -89,7 +99,56 @@
           "min_off_minutes": "Minimum off time (min)",
           "default_hysteresis": "Default hysteresis"
         }
+      },
+      "gas": {
+        "title": "Gas estimate",
+        "description": "Estimates gas use from boiler and radiator activity and gets better with every meter reading.",
+        "data": {
+          "gas_enabled": "Estimate gas consumption",
+          "uncontrolled_radiator_power": "Radiators outside the configured rooms, total (W)",
+          "gas_reminder_days": "Remind me to read the meter every (days, 0 = never)",
+          "gas_reminder_time": "Reminder time",
+          "gas_notify": "Phones to remind",
+          "gas_pcs": "Calorific value (PCS)",
+          "gas_price": "Price per kWh, VAT included",
+          "gas_history_sensor": "Older heating history (heating % sensor)"
+        },
+        "data_description": {
+          "uncontrolled_radiator_power": "For example towel radiators in bathrooms. They heat whenever the boiler runs.",
+          "gas_pcs": "From your invoice. Replaced by E.ON's value when connected.",
+          "gas_price": "From your invoice. Replaced by E.ON's value when connected.",
+          "gas_history_sensor": "Optional. Used once, to learn from meter readings older than Thermo Control."
+        }
+      },
+      "eon": {
+        "title": "E.ON account",
+        "description": "Fetches meter readings, price and invoices once a day from E.ON Romania (Myline). E.ON offers no official interface for this, so it may stop working; the estimate continues without it. The password is stored in Home Assistant. Leave the e-mail empty to disconnect.",
+        "data": {
+          "eon_email": "E-mail",
+          "eon_password": "Password"
+        }
+      },
+      "eon_code": {
+        "title": "Confirm sign-in",
+        "description": "Enter the code E.ON sent to {recipient}.",
+        "data": {
+          "code": "Code"
+        }
+      },
+      "eon_contract": {
+        "title": "Choose contract",
+        "data": {
+          "eon_contract": "Gas contract"
+        }
       }
+    },
+    "error": {
+      "invalid_auth": "E.ON rejected the e-mail or password.",
+      "invalid_code": "E.ON rejected the code.",
+      "cannot_connect": "E.ON could not be reached or gave an unexpected answer. See the log for details."
+    },
+    "abort": {
+      "no_gas_contract": "No gas contract was found in this E.ON account."
     }
   },
   "entity": {
@@ -127,12 +186,76 @@
       },
       "boiler_on_time_today": {
         "name": "Boiler on time today"
+      },
+      "gas_consumption": {
+        "name": "Gas consumption"
+      },
+      "gas_energy": {
+        "name": "Gas energy"
+      },
+      "gas_today": {
+        "name": "Gas today"
+      },
+      "gas_month": {
+        "name": "Gas this month"
+      },
+      "gas_forecast": {
+        "name": "Gas forecast this month"
+      },
+      "gas_cost_month": {
+        "name": "Gas cost this month"
+      },
+      "gas_meter_estimate": {
+        "name": "Estimated gas meter"
+      },
+      "gas_expected_error": {
+        "name": "Gas estimate expected error"
+      },
+      "gas_last_invoice": {
+        "name": "Last gas invoice"
+      },
+      "room_gas_today": {
+        "name": "Heating gas today"
+      },
+      "room_gas_month": {
+        "name": "Heating gas this month"
       }
     },
     "switch": {
       "boost": {
         "name": "Boost"
       }
+    },
+    "number": {
+      "gas_meter_reading": {
+        "name": "Gas meter reading"
+      }
+    }
+  },
+  "issues": {
+    "eon_sign_in": {
+      "title": "E.ON needs you to sign in again",
+      "description": "E.ON readings and invoices are no longer being updated. Open Thermo Control, choose Configure, then E.ON account, and sign in again. The gas estimate keeps working in the meantime."
+    }
+  },
+  "services": {
+    "add_gas_reading": {
+      "name": "Add gas reading",
+      "description": "Adds a gas meter reading.",
+      "fields": {
+        "value": {
+          "name": "Reading",
+          "description": "The number on the meter, in m³."
+        },
+        "time": {
+          "name": "Time",
+          "description": "When the meter was read. Defaults to now."
+        }
+      }
+    },
+    "delete_last_gas_reading": {
+      "name": "Delete last gas reading",
+      "description": "Deletes the latest reading you entered."
     }
   }
 }

@@ -1,0 +1,17 @@
+add_gas_reading:
+  fields:
+    value:
+      required: true
+      example: 1234.5
+      selector:
+        number:
+          min: 0
+          max: 999999
+          step: 0.001
+          mode: box
+          unit_of_measurement: m³
+    time:
+      selector:
+        datetime:
+
+delete_last_gas_reading:
