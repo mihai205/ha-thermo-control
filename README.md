@@ -13,6 +13,7 @@ Home Assistant custom integration for multi-room heating with thermostatic radia
 - Timed boost switch
 - Boiler control with minimum on/off times (anti-short-cycle): demand is deferred rather than dropped
 - Diagnostic sensors: demand reason, deficit, heating time today, rooms calling for heat, boiler lockout remaining, boiler on-time today
+- Optional gas estimate per day, month and room that learns from meter readings, with phone reminders and E.ON Romania sync
 - Restores state after a Home Assistant restart
 
 ## Installation
@@ -47,6 +48,8 @@ Home Assistant custom integration for multi-room heating with thermostatic radia
    - Preset temperatures
    - Hysteresis
    - Boost duration in minutes
+   - Radiator power (used only to split gas between rooms)
+4. For gas, open **Configure → Gas estimate**, and optionally **Configure → E.ON account**.
 
 ## How it works
 
@@ -72,6 +75,32 @@ If a room has no window sensors, or none of them is reporting (all `unavailable`
 - Limited TRV (heating): set to target + offset (default 2 °C), never above the heat temperature. Use this for a radiator in a room with several that should not get as hot.
 - Room satisfied: TRV set to target + 1.
 - Otherwise: TRV set to the idle temperature.
+
+## Gas estimate
+
+`gas = hot water per day + boiler hours × burn rate`, where the burn rate grows with the share of radiators that are open. The boiler counts as on when its thermostat reports `heating`. The model starts from a physical guess and is refitted after every meter reading.
+
+**Settings (Configure → Gas estimate)**
+
+- *Radiators outside the configured rooms*: total watts of radiators Thermo Control does not manage, such as bathroom towel radiators.
+- *PCS* and *price per kWh*: on the invoice; replaced by E.ON's values when connected.
+- *Older heating history*: a heating-percentage sensor with long-term statistics (for example Tado's). It lets the model learn from E.ON readings that are older than Thermo Control.
+
+**Meter readings**
+
+- Type the number into `number.thermo_control_gas_meter_reading`, reply to the phone reminder, or call `thermo_control.add_gas_reading` (which also accepts a past time).
+- A new reading within 12 hours replaces the previous one. `thermo_control.delete_last_gas_reading` removes the latest.
+- Reminders repeat daily once a reading is due.
+
+**How much to trust it**
+
+- `Gas estimate expected error` is the model's own uncertainty. Its `last_actual_error` attribute compares the previous estimate with the real reading.
+- Past days in the monthly figures are corrected to match the meter once a later reading exists. `Gas consumption` (for the Energy dashboard) only counts up, so it is not corrected backwards.
+- Gas per room is a calculated share. A single meter cannot verify it.
+
+**E.ON Romania**
+
+Reads meter history, price, PCS and invoices once a day. E.ON has no official API: this uses the private one behind its website and may break. Estimated readings are ignored. The password is kept in Home Assistant's configuration and the session in `.storage`; both are left out of diagnostics. If E.ON asks for a new sign-in, syncing pauses and a repair notice appears.
 
 ## Development
 
