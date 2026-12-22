@@ -7,6 +7,10 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # The runner's default image is Ubuntu 22.04, whose SQLite (3.37) is older than
+    # the 3.40.1 Home Assistant's recorder needs.
+    container:
+      image: ghcr.io/catthehacker/ubuntu:act-24.04
     steps:
       - uses: actions/checkout@v4
 
